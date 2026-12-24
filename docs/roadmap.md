@@ -28,9 +28,10 @@ Goal: Establish a production-ready, zero-cost technical foundation before buildi
 - [x] Per-group net balances, debt simplification ("who owes whom"), and settlement recording
 - [x] Splitwise-first Dashboard overview ("You are owed / You owe / Net") with optional Accounts tab
 
-### Milestone 2C — Flexible Splits & Direct IOUs (Current)
+### Milestone 2C — Flexible Splits, Direct IOUs & Sharing (Current)
 - [x] Exact amounts, percentages, and shares per participant in the Add Expense form (using `BigInt` Largest Remainder allocation)
 - [x] Direct 1-on-1 IOUs outside of groups (`/friends`) with automatic friend ledger reuse and settlement tracking
+- [x] Inline shared-expense editing (atomic RPC) and one-tap WhatsApp / clipboard balance summary sharing
 - [ ] Optional link between shared payments/settlements and personal Accounts/Wallets (upcoming)
 
 ---
