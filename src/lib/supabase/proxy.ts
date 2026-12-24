@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { getSupabaseEnv } from "./env";
 
-const PROTECTED_PREFIXES = ["/dashboard", "/accounts", "/settings"];
+const PROTECTED_PREFIXES = ["/dashboard", "/groups", "/accounts", "/settings"];
 
 export async function updateSession(request: NextRequest) {
   const env = getSupabaseEnv();
