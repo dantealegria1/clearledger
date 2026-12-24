@@ -127,9 +127,19 @@ export async function removeGroupMember(formData: FormData) {
   redirect(`/groups/${groupId}?message=Participant+removed.`);
 }
 
-export async function createSharedExpense(formData: FormData) {
-  const { supabase } = await requireAuthenticatedWorkspace();
+interface ParsedExpenseSubmission {
+  groupId: string;
+  groupCurrency: string;
+  description: string;
+  amountMinor: number;
+  paidByMemberId: string;
+  splitType: SplitType;
+  expenseDate: string | null;
+  notes: string | null;
+  splits: SplitAllocation[];
+}
 
+function parseExpenseSubmission(formData: FormData): ParsedExpenseSubmission {
   const groupId = String(formData.get("groupId") ?? "").trim();
   const groupCurrency = normalizeCurrencyCode(
     String(formData.get("currency") ?? "MXN")
@@ -244,23 +254,73 @@ export async function createSharedExpense(formData: FormData) {
     redirect(`/groups/${groupId}?error=${encodeURIComponent(msg)}`);
   }
 
+  return {
+    groupId,
+    groupCurrency,
+    description,
+    amountMinor,
+    paidByMemberId,
+    splitType,
+    expenseDate: expenseDate || null,
+    notes: notes || null,
+    splits,
+  };
+}
+
+export async function createSharedExpense(formData: FormData) {
+  const { supabase } = await requireAuthenticatedWorkspace();
+  const parsed = parseExpenseSubmission(formData);
+
   const { error } = await supabase.rpc("create_shared_expense_with_splits", {
-    target_group_id: groupId,
-    expense_description: description,
-    target_amount_minor: amountMinor,
-    target_paid_by_member_id: paidByMemberId,
-    target_split_type: splitType,
-    target_expense_date: expenseDate || null,
-    target_notes: notes || null,
-    target_splits: splits,
+    target_group_id: parsed.groupId,
+    expense_description: parsed.description,
+    target_amount_minor: parsed.amountMinor,
+    target_paid_by_member_id: parsed.paidByMemberId,
+    target_split_type: parsed.splitType,
+    target_expense_date: parsed.expenseDate,
+    target_notes: parsed.notes,
+    target_splits: parsed.splits,
   });
 
   if (error) {
-    redirect(`/groups/${groupId}?error=${encodeURIComponent(error.message)}`);
+    redirect(
+      `/groups/${parsed.groupId}?error=${encodeURIComponent(error.message)}`
+    );
   }
 
-  revalidateGroupViews(groupId);
-  redirect(`/groups/${groupId}?message=Expense+added+and+split+saved.`);
+  revalidateGroupViews(parsed.groupId);
+  redirect(`/groups/${parsed.groupId}?message=Expense+added+and+split+saved.`);
+}
+
+export async function updateSharedExpense(formData: FormData) {
+  const { supabase } = await requireAuthenticatedWorkspace();
+  const expenseId = String(formData.get("expenseId") ?? "").trim();
+  const parsed = parseExpenseSubmission(formData);
+
+  if (!expenseId) {
+    redirect(`/groups/${parsed.groupId}?error=Missing+expense+ID.`);
+  }
+
+  const { error } = await supabase.rpc("update_shared_expense_with_splits", {
+    target_group_id: parsed.groupId,
+    target_expense_id: expenseId,
+    expense_description: parsed.description,
+    target_amount_minor: parsed.amountMinor,
+    target_paid_by_member_id: parsed.paidByMemberId,
+    target_split_type: parsed.splitType,
+    target_expense_date: parsed.expenseDate,
+    target_notes: parsed.notes,
+    target_splits: parsed.splits,
+  });
+
+  if (error) {
+    redirect(
+      `/groups/${parsed.groupId}?error=${encodeURIComponent(error.message)}`
+    );
+  }
+
+  revalidateGroupViews(parsed.groupId);
+  redirect(`/groups/${parsed.groupId}?message=Expense+updated.`);
 }
 
 export async function deleteSharedExpense(formData: FormData) {

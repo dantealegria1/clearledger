@@ -2,7 +2,10 @@
 
 import { useMemo, useState } from "react";
 import { Check, Receipt } from "lucide-react";
-import { createSharedExpense } from "@/app/groups/actions";
+import {
+  createSharedExpense,
+  updateSharedExpense,
+} from "@/app/groups/actions";
 import {
   formatMinor,
   getMinorUnitDigits,
@@ -16,8 +19,15 @@ import {
   splitBySharesMinor,
   splitEquallyMinor,
   type GroupMemberRow,
+  type SharedExpenseRow,
+  type SharedExpenseSplitRow,
   type SplitType,
 } from "@/lib/splits";
+
+export interface EditableExpenseData {
+  expense: SharedExpenseRow;
+  splits: SharedExpenseSplitRow[];
+}
 
 interface ExpenseFormProps {
   groupId: string;
@@ -25,6 +35,9 @@ interface ExpenseFormProps {
   members: GroupMemberRow[];
   defaultPayerId: string;
   todayIso: string;
+  initialExpense?: EditableExpenseData;
+  onCancel?: () => void;
+  onSubmitted?: () => void;
 }
 
 const SPLIT_TABS: readonly { value: SplitType; label: string }[] = [
@@ -40,13 +53,42 @@ export function ExpenseForm({
   members,
   defaultPayerId,
   todayIso,
+  initialExpense,
+  onCancel,
+  onSubmitted,
 }: ExpenseFormProps) {
-  const [splitType, setSplitType] = useState<SplitType>("equal");
-  const [amountInput, setAmountInput] = useState("");
-  const [selectedIds, setSelectedIds] = useState<string[]>(() =>
-    members.map((m) => m.id)
+  const isEditing = Boolean(initialExpense);
+  const idPrefix = initialExpense ? `edit-${initialExpense.expense.id}` : "new";
+
+  const [splitType, setSplitType] = useState<SplitType>(() => {
+    if (!initialExpense) return "equal";
+    // Preserve exact split values cleanly when editing non-equal expenses
+    return initialExpense.expense.split_type === "equal" ? "equal" : "exact";
+  });
+
+  const [amountInput, setAmountInput] = useState(() =>
+    initialExpense
+      ? minorToEditableInput(initialExpense.expense.amount_minor, currency)
+      : ""
   );
-  const [exactInputs, setExactInputs] = useState<Record<string, string>>({});
+
+  const [selectedIds, setSelectedIds] = useState<string[]>(() => {
+    if (initialExpense && initialExpense.splits.length > 0) {
+      return initialExpense.splits.map((s) => s.member_id);
+    }
+    return members.map((m) => m.id);
+  });
+
+  const [exactInputs, setExactInputs] = useState<Record<string, string>>(() => {
+    if (!initialExpense) return {};
+    return Object.fromEntries(
+      initialExpense.splits.map((s) => [
+        s.member_id,
+        minorToEditableInput(s.owed_minor, currency),
+      ])
+    );
+  });
+
   const [pctInputs, setPctInputs] = useState<Record<string, string>>({});
   const [shareInputs, setShareInputs] = useState<Record<string, string>>(() =>
     Object.fromEntries(members.map((m) => [m.id, "1"]))
@@ -108,7 +150,6 @@ export function ExpenseForm({
     );
   };
 
-  // Compute live validation + per-member previews for every split mode
   const splitStatus = useMemo(() => {
     if (splitType === "equal") {
       if (activeSelectedIds.length === 0) {
@@ -251,7 +292,6 @@ export function ExpenseForm({
       };
     }
 
-    // Shares mode
     let totalWeight = 0;
     let hasInvalid = false;
     const entries: { member_id: string; weight: number }[] = [];
@@ -313,10 +353,21 @@ export function ExpenseForm({
   const zeroPlaceholder = digits === 0 ? "0" : "0.00";
 
   return (
-    <form action={createSharedExpense} className="mt-4 space-y-4">
+    <form
+      action={isEditing ? updateSharedExpense : createSharedExpense}
+      onSubmit={() => onSubmitted?.()}
+      className="mt-4 space-y-4"
+    >
       <input type="hidden" name="groupId" value={groupId} />
       <input type="hidden" name="currency" value={currency} />
       <input type="hidden" name="splitType" value={splitType} />
+      {initialExpense && (
+        <input
+          type="hidden"
+          name="expenseId"
+          value={initialExpense.expense.id}
+        />
+      )}
       {members.map((m) => (
         <input key={m.id} type="hidden" name="allMemberIds" value={m.id} />
       ))}
@@ -324,17 +375,18 @@ export function ExpenseForm({
       <div className="grid gap-3 sm:grid-cols-12">
         <div className="sm:col-span-5">
           <label
-            htmlFor="expense-desc"
+            htmlFor={`${idPrefix}-desc`}
             className="block text-xs font-medium text-slate-700 dark:text-slate-300"
           >
             What was it for?
           </label>
           <input
-            id="expense-desc"
+            id={`${idPrefix}-desc`}
             name="description"
             type="text"
             required
             maxLength={140}
+            defaultValue={initialExpense?.expense.description ?? ""}
             placeholder="e.g. Tacos & drinks, Uber, Groceries"
             className="mt-1 min-h-11 w-full rounded-xl border border-slate-300 bg-transparent px-3.5 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:text-white"
           />
@@ -342,13 +394,13 @@ export function ExpenseForm({
 
         <div className="sm:col-span-3">
           <label
-            htmlFor="expense-amount"
+            htmlFor={`${idPrefix}-amount`}
             className="block text-xs font-medium text-slate-700 dark:text-slate-300"
           >
             Total ({currency})
           </label>
           <input
-            id="expense-amount"
+            id={`${idPrefix}-amount`}
             name="amount"
             type="text"
             inputMode="decimal"
@@ -362,15 +414,17 @@ export function ExpenseForm({
 
         <div className="sm:col-span-4">
           <label
-            htmlFor="expense-payer"
+            htmlFor={`${idPrefix}-payer`}
             className="block text-xs font-medium text-slate-700 dark:text-slate-300"
           >
             Paid by
           </label>
           <select
-            id="expense-payer"
+            id={`${idPrefix}-payer`}
             name="paidByMemberId"
-            defaultValue={defaultPayerId}
+            defaultValue={
+              initialExpense?.expense.paid_by_member_id ?? defaultPayerId
+            }
             className="mt-1 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
           >
             {members.map((member) => (
@@ -496,13 +550,13 @@ export function ExpenseForm({
                   className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-1.5 dark:border-slate-800 dark:bg-slate-900"
                 >
                   <label
-                    htmlFor={`exact-${m.id}`}
+                    htmlFor={`${idPrefix}-exact-${m.id}`}
                     className="truncate text-xs font-medium text-slate-800 dark:text-slate-200"
                   >
                     {m.display_name}
                   </label>
                   <input
-                    id={`exact-${m.id}`}
+                    id={`${idPrefix}-exact-${m.id}`}
                     name={`exact_${m.id}`}
                     type="text"
                     inputMode="decimal"
@@ -547,7 +601,7 @@ export function ExpenseForm({
                   >
                     <div className="min-w-0">
                       <label
-                        htmlFor={`pct-${m.id}`}
+                        htmlFor={`${idPrefix}-pct-${m.id}`}
                         className="block truncate text-xs font-medium text-slate-800 dark:text-slate-200"
                       >
                         {m.display_name}
@@ -560,7 +614,7 @@ export function ExpenseForm({
                     </div>
                     <div className="flex items-center gap-1">
                       <input
-                        id={`pct-${m.id}`}
+                        id={`${idPrefix}-pct-${m.id}`}
                         name={`pct_${m.id}`}
                         type="text"
                         inputMode="decimal"
@@ -602,7 +656,7 @@ export function ExpenseForm({
                   >
                     <div className="min-w-0">
                       <label
-                        htmlFor={`shares-${m.id}`}
+                        htmlFor={`${idPrefix}-shares-${m.id}`}
                         className="block truncate text-xs font-medium text-slate-800 dark:text-slate-200"
                       >
                         {m.display_name}
@@ -615,7 +669,7 @@ export function ExpenseForm({
                     </div>
                     <div className="flex items-center gap-1">
                       <input
-                        id={`shares-${m.id}`}
+                        id={`${idPrefix}-shares-${m.id}`}
                         name={`shares_${m.id}`}
                         type="text"
                         inputMode="decimal"
@@ -656,45 +710,55 @@ export function ExpenseForm({
       <div className="grid gap-3 sm:grid-cols-12 sm:items-end">
         <div className="sm:col-span-4">
           <label
-            htmlFor="expense-date"
+            htmlFor={`${idPrefix}-date`}
             className="block text-xs font-medium text-slate-700 dark:text-slate-300"
           >
             Date
           </label>
           <input
-            id="expense-date"
+            id={`${idPrefix}-date`}
             name="expenseDate"
             type="date"
-            defaultValue={todayIso}
+            defaultValue={initialExpense?.expense.expense_date ?? todayIso}
             className="mt-1 min-h-11 w-full rounded-xl border border-slate-300 bg-transparent px-3.5 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:text-white"
           />
         </div>
 
         <div className="sm:col-span-5">
           <label
-            htmlFor="expense-notes"
+            htmlFor={`${idPrefix}-notes`}
             className="block text-xs font-medium text-slate-700 dark:text-slate-300"
           >
             Note (optional)
           </label>
           <input
-            id="expense-notes"
+            id={`${idPrefix}-notes`}
             name="notes"
             type="text"
             maxLength={400}
+            defaultValue={initialExpense?.expense.notes ?? ""}
             placeholder="Optional details"
             className="mt-1 min-h-11 w-full rounded-xl border border-slate-300 bg-transparent px-3.5 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:text-white"
           />
         </div>
 
-        <div className="sm:col-span-3">
+        <div className="flex items-center gap-2 sm:col-span-3">
+          {onCancel && (
+            <button
+              type="button"
+              onClick={onCancel}
+              className="inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-300 px-3 text-xs font-medium text-slate-700 transition hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+            >
+              Cancel
+            </button>
+          )}
           <button
             type="submit"
             disabled={!splitStatus.valid}
-            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 text-sm font-semibold text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 text-sm font-semibold text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Receipt className="h-4 w-4" aria-hidden="true" />
-            <span>Add expense</span>
+            <span>{isEditing ? "Save" : "Add expense"}</span>
           </button>
         </div>
       </div>
