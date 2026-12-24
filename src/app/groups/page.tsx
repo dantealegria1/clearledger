@@ -33,10 +33,11 @@ export default async function GroupsPage({
     searchParams,
   ]);
 
-  const { groups, error: loadError } = await loadUserGroupsOverview(
+  const { groups: allLedgers, error: loadError } = await loadUserGroupsOverview(
     supabase,
     user.id
   );
+  const groups = allLedgers.filter((g) => g.group.kind === "group");
 
   const migrationMissing = Boolean(
     loadError &&
@@ -48,14 +49,23 @@ export default async function GroupsPage({
   return (
     <AppShell workspaceName={workspace?.name ?? "Personal"} currency={currency}>
       <div className="space-y-6">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-            Groups &amp; Shared Tabs
-          </h1>
-          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-            Create groups for dinners, trips, or roommates to split bills and
-            always know who owes whom.
-          </p>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+              Groups &amp; Shared Tabs
+            </h1>
+            <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+              Create groups for dinners, trips, or roommates to split bills and
+              always know who owes whom.
+            </p>
+          </div>
+          <Link
+            href="/friends"
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-300 px-3.5 text-xs font-medium text-slate-700 transition hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+          >
+            <span>1-on-1 Friends &amp; IOUs</span>
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </Link>
         </div>
 
         {migrationMissing && (

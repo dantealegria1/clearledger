@@ -3,6 +3,7 @@ import { normalizeCurrencyCode } from "@/lib/money";
 import {
   computeGroupBalances,
   type GroupBalanceSummary,
+  type GroupKind,
   type GroupMemberRow,
   type GroupRow,
   type SettlementRow,
@@ -15,6 +16,8 @@ export interface GroupOverview {
   group: GroupRow;
   members: GroupMemberRow[];
   myMember: GroupMemberRow | null;
+  otherMember: GroupMemberRow | null;
+  displayTitle: string;
   summary: GroupBalanceSummary;
   myNetMinor: number;
   myTransfers: SuggestedTransfer[];
@@ -25,6 +28,8 @@ export interface GroupDetailData {
   group: GroupRow;
   members: GroupMemberRow[];
   myMember: GroupMemberRow | null;
+  otherMember: GroupMemberRow | null;
+  displayTitle: string;
   expenses: SharedExpenseRow[];
   splitsByExpenseId: Map<string, SharedExpenseSplitRow[]>;
   settlements: SettlementRow[];
@@ -32,33 +37,75 @@ export interface GroupDetailData {
   myNetMinor: number;
 }
 
+type RawGroupWithOptionalKind = Omit<GroupRow, "kind"> & { kind?: GroupKind };
+
 export async function loadUserGroupsOverview(
   supabase: SupabaseClient,
   userId: string
-): Promise<{ groups: GroupOverview[]; error: string | null }> {
-  const { data: rawGroups, error: groupsError } = await supabase
+): Promise<{
+  groups: GroupOverview[];
+  directIousSupported: boolean;
+  error: string | null;
+}> {
+  let directIousSupported = true;
+  let rawGroups: RawGroupWithOptionalKind[] | null = null;
+
+  const firstQuery = await supabase
     .from("groups")
     .select(
-      "id, name, description, currency, created_by, is_archived, created_at, updated_at"
+      "id, name, description, currency, kind, created_by, is_archived, created_at, updated_at"
     )
     .eq("is_archived", false)
     .order("updated_at", { ascending: false })
-    .returns<GroupRow[]>();
+    .returns<RawGroupWithOptionalKind[]>();
 
-  if (groupsError) {
-    return {
-      groups: [],
-      error: [groupsError.code, groupsError.message].filter(Boolean).join(" — "),
-    };
+  if (firstQuery.error) {
+    // Gracefully fall back if migration 0004 (groups.kind) has not been run yet
+    if (
+      firstQuery.error.code === "42703" ||
+      firstQuery.error.message.toLowerCase().includes("kind")
+    ) {
+      directIousSupported = false;
+      const fallback = await supabase
+        .from("groups")
+        .select(
+          "id, name, description, currency, created_by, is_archived, created_at, updated_at"
+        )
+        .eq("is_archived", false)
+        .order("updated_at", { ascending: false })
+        .returns<RawGroupWithOptionalKind[]>();
+
+      if (fallback.error) {
+        return {
+          groups: [],
+          directIousSupported: false,
+          error: [fallback.error.code, fallback.error.message]
+            .filter(Boolean)
+            .join(" — "),
+        };
+      }
+      rawGroups = fallback.data;
+    } else {
+      return {
+        groups: [],
+        directIousSupported: false,
+        error: [firstQuery.error.code, firstQuery.error.message]
+          .filter(Boolean)
+          .join(" — "),
+      };
+    }
+  } else {
+    rawGroups = firstQuery.data;
   }
 
-  const groups = (rawGroups ?? []).map((g) => ({
+  const groups: GroupRow[] = (rawGroups ?? []).map((g) => ({
     ...g,
+    kind: g.kind === "direct" ? "direct" : "group",
     currency: normalizeCurrencyCode(g.currency),
   }));
 
   if (groups.length === 0) {
-    return { groups: [], error: null };
+    return { groups: [], directIousSupported, error: null };
   }
 
   const groupIds = groups.map((g) => g.id);
@@ -94,6 +141,7 @@ export async function loadUserGroupsOverview(
   if (firstErr) {
     return {
       groups: [],
+      directIousSupported,
       error: [firstErr.code, firstErr.message].filter(Boolean).join(" — "),
     };
   }
@@ -112,6 +160,7 @@ export async function loadUserGroupsOverview(
     if (splitsErr) {
       return {
         groups: [],
+        directIousSupported,
         error: [splitsErr.code, splitsErr.message].filter(Boolean).join(" — "),
       };
     }
@@ -163,6 +212,15 @@ export async function loadUserGroupsOverview(
       gSettlements
     );
     const myMember = gMembers.find((m) => m.user_id === userId) ?? null;
+    const otherMember =
+      group.kind === "direct"
+        ? (gMembers.find((m) => m.id !== myMember?.id) ?? null)
+        : null;
+    const displayTitle =
+      group.kind === "direct" && otherMember
+        ? otherMember.display_name
+        : group.name;
+
     const myNetMinor = myMember
       ? (summary.balanceByMemberId.get(myMember.id)?.netMinor ?? 0)
       : 0;
@@ -176,6 +234,8 @@ export async function loadUserGroupsOverview(
       group,
       members: gMembers,
       myMember,
+      otherMember,
+      displayTitle,
       summary,
       myNetMinor,
       myTransfers,
@@ -183,7 +243,7 @@ export async function loadUserGroupsOverview(
     };
   });
 
-  return { groups: overviews, error: null };
+  return { groups: overviews, directIousSupported, error: null };
 }
 
 export async function loadGroupDetail(
@@ -191,19 +251,47 @@ export async function loadGroupDetail(
   groupId: string,
   userId: string
 ): Promise<{ data: GroupDetailData | null; error: string | null }> {
-  const { data: rawGroup, error: groupErr } = await supabase
+  let rawGroup: RawGroupWithOptionalKind | null = null;
+
+  const firstQuery = await supabase
     .from("groups")
     .select(
-      "id, name, description, currency, created_by, is_archived, created_at, updated_at"
+      "id, name, description, currency, kind, created_by, is_archived, created_at, updated_at"
     )
     .eq("id", groupId)
-    .maybeSingle<GroupRow>();
+    .maybeSingle<RawGroupWithOptionalKind>();
 
-  if (groupErr) {
-    return {
-      data: null,
-      error: [groupErr.code, groupErr.message].filter(Boolean).join(" — "),
-    };
+  if (firstQuery.error) {
+    if (
+      firstQuery.error.code === "42703" ||
+      firstQuery.error.message.toLowerCase().includes("kind")
+    ) {
+      const fallback = await supabase
+        .from("groups")
+        .select(
+          "id, name, description, currency, created_by, is_archived, created_at, updated_at"
+        )
+        .eq("id", groupId)
+        .maybeSingle<RawGroupWithOptionalKind>();
+      if (fallback.error) {
+        return {
+          data: null,
+          error: [fallback.error.code, fallback.error.message]
+            .filter(Boolean)
+            .join(" — "),
+        };
+      }
+      rawGroup = fallback.data;
+    } else {
+      return {
+        data: null,
+        error: [firstQuery.error.code, firstQuery.error.message]
+          .filter(Boolean)
+          .join(" — "),
+      };
+    }
+  } else {
+    rawGroup = firstQuery.data;
   }
 
   if (!rawGroup) {
@@ -212,6 +300,7 @@ export async function loadGroupDetail(
 
   const group: GroupRow = {
     ...rawGroup,
+    kind: rawGroup.kind === "direct" ? "direct" : "group",
     currency: normalizeCurrencyCode(rawGroup.currency),
   };
 
@@ -292,6 +381,15 @@ export async function loadGroupDetail(
     safeSettlements
   );
   const myMember = safeMembers.find((m) => m.user_id === userId) ?? null;
+  const otherMember =
+    group.kind === "direct"
+      ? (safeMembers.find((m) => m.id !== myMember?.id) ?? null)
+      : null;
+  const displayTitle =
+    group.kind === "direct" && otherMember
+      ? otherMember.display_name
+      : group.name;
+
   const myNetMinor = myMember
     ? (summary.balanceByMemberId.get(myMember.id)?.netMinor ?? 0)
     : 0;
@@ -301,6 +399,8 @@ export async function loadGroupDetail(
       group,
       members: safeMembers,
       myMember,
+      otherMember,
+      displayTitle,
       expenses: safeExpenses,
       splitsByExpenseId,
       settlements: safeSettlements,

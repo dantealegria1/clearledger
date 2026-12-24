@@ -108,13 +108,22 @@ export default async function DashboardPage() {
             </h1>
           </div>
 
-          <Link
-            href="/groups"
-            className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-emerald-600 px-4 text-sm font-semibold text-white transition hover:bg-emerald-500"
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            <span>New group / Split</span>
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/friends"
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-300 px-3.5 text-sm font-medium text-slate-800 transition hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+            >
+              <Handshake className="h-4 w-4 text-emerald-500" aria-hidden="true" />
+              <span>1-on-1 IOU</span>
+            </Link>
+            <Link
+              href="/groups"
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-emerald-600 px-4 text-sm font-semibold text-white transition hover:bg-emerald-500"
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              <span>New group</span>
+            </Link>
+          </div>
         </div>
 
         {migrationMissing && (
@@ -253,7 +262,9 @@ export default async function DashboardPage() {
                           )}
                         </p>
                         <p className="text-xs text-slate-500 dark:text-slate-400">
-                          {group.name}
+                          {group.kind === "direct"
+                            ? "Direct 1-on-1 IOU"
+                            : group.name}
                         </p>
                       </div>
                       <span
@@ -278,7 +289,7 @@ export default async function DashboardPage() {
         <section className="space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-              Your groups
+              Groups &amp; 1-on-1 ledgers
             </h2>
             <Link
               href="/groups"
@@ -313,7 +324,7 @@ export default async function DashboardPage() {
             </div>
           ) : (
             <div className="grid gap-3 sm:grid-cols-2">
-              {groups.slice(0, 6).map(({ group, members, myNetMinor }) => (
+              {groups.slice(0, 6).map(({ group, displayTitle, members, myNetMinor }) => (
                 <Link
                   key={group.id}
                   href={`/groups/${group.id}`}
@@ -321,12 +332,13 @@ export default async function DashboardPage() {
                 >
                   <div className="min-w-0">
                     <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
-                      {group.name}
+                      {displayTitle}
                     </p>
                     <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                      {members.length}{" "}
-                      {members.length === 1 ? "person" : "people"} &middot;{" "}
-                      {group.currency}
+                      {group.kind === "direct"
+                        ? "Direct 1-on-1"
+                        : `${members.length} ${members.length === 1 ? "person" : "people"}`}{" "}
+                      &middot; {group.currency}
                     </p>
                   </div>
                   <p
