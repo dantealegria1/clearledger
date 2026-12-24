@@ -42,6 +42,7 @@ Open `http://localhost:3000`. Before configuring Supabase credentials, the app w
    - Run every SQL file under `supabase/migrations/` in numerical order:
      1. [`supabase/migrations/0001_initial_profiles.sql`](../supabase/migrations/0001_initial_profiles.sql)
      2. [`supabase/migrations/0002_workspaces_and_accounts.sql`](../supabase/migrations/0002_workspaces_and_accounts.sql)
+     3. [`supabase/migrations/0003_groups_and_shared_expenses.sql`](../supabase/migrations/0003_groups_and_shared_expenses.sql)
    - Verify that every table in `public` has **Row Level Security (RLS)** enabled.
 5. **Configure Authentication URLs**:
    - Go to **Authentication -> URL Configuration**.

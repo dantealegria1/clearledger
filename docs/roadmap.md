@@ -22,19 +22,21 @@ Goal: Establish a production-ready, zero-cost technical foundation before buildi
 - [x] Accounts & wallets management (`cash`, `checking`, `savings`, `credit`, `investment`) with `BIGINT` minor units (`/accounts`)
 - [x] Mobile-first authenticated navigation shell & live net worth overview (`/dashboard`)
 
-### Milestone 2B — Categories & Transactions (Next)
-- [ ] Starter & custom categories (`income` / `expense`)
-- [ ] Income, expense, and account-to-account transfer logging
-- [ ] Live computed account balances, transaction history, search, and filters
+### Milestone 2B — Shared Expenses, Groups & "Who Owes Whom" (Current)
+- [x] Groups & unified participants (registered ClearLedger users + non-registered friends with auto-claim on sign-up)
+- [x] Shared expense logging with equal split across all group members or any chosen subset (exact cent remainder distribution)
+- [x] Per-group net balances, debt simplification ("who owes whom"), and settlement recording
+- [x] Splitwise-first Dashboard overview ("You are owed / You owe / Net") with optional Accounts tab
 
-### Milestone 2C — Monthly Category Budgets & Summaries (Following)
-- [ ] Monthly spending limits per category with progress bars and overspending alerts
-- [ ] Monthly cashflow and category breakdown on `/dashboard`
+### Milestone 2C — Flexible Splits & Direct IOUs (Next)
+- [ ] Exact amounts, percentages, and shares per participant in the Add Expense form
+- [ ] Direct 1-on-1 IOUs outside of groups
+- [ ] Optional link between shared payments/settlements and personal Accounts/Wallets
 
 ---
 
-## Phase 3+: Advanced & Collaborative Features (Future)
+## Phase 3+: Advanced Features (Future)
 
-- Shared budgets / household member invitations (reusing `workspace_members` RLS)
-- Recurring transactions & bills
-- Optional offline transaction queueing & background sync
+- Categories & monthly spending limits/insights
+- Recurring shared bills (rent, utilities, subscriptions)
+- Export/share group settlement summaries & offline queueing
