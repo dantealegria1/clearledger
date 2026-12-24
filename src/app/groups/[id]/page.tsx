@@ -79,12 +79,24 @@ export default async function GroupDetailPage({
     group,
     members,
     myMember,
+    displayTitle,
     expenses,
     splitsByExpenseId,
     settlements,
     summary,
     myNetMinor,
   } = detail;
+
+  const isDirect = group.kind === "direct";
+  const backHref = isDirect ? "/friends" : "/groups";
+  const backLabel = isDirect ? "All friends" : "All groups";
+
+  const SPLIT_LABELS: Record<string, string> = {
+    equal: "Equal",
+    exact: "Exact",
+    percentage: "%",
+    shares: "Shares",
+  };
 
   const memberById = new Map(members.map((m) => [m.id, m]));
   const usedMemberIds = new Set<string>();
@@ -110,24 +122,29 @@ export default async function GroupDetailPage({
         {/* Back & Group Header */}
         <div>
           <Link
-            href="/groups"
+            href={backHref}
             className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-emerald-600 dark:text-slate-400 dark:hover:text-emerald-400"
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>All groups</span>
+            <span>{backLabel}</span>
           </Link>
 
           <div className="mt-2 flex flex-wrap items-end justify-between gap-4">
             <div>
-              <div className="flex items-center gap-2.5">
+              <div className="flex flex-wrap items-center gap-2.5">
                 <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-                  {group.name}
+                  {displayTitle}
                 </h1>
                 <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
                   {group.currency}
                 </span>
+                {isDirect && (
+                  <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+                    Direct 1-on-1
+                  </span>
+                )}
               </div>
-              {group.description && (
+              {group.description && !isDirect && (
                 <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
                   {group.description}
                 </p>
@@ -136,7 +153,7 @@ export default async function GroupDetailPage({
 
             <div className="text-right">
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Total group spend
+                {isDirect ? "Total logged" : "Total group spend"}
               </p>
               <p className="text-lg font-bold tabular-nums text-slate-900 dark:text-white">
                 {formatMinor(summary.totalSpentMinor, group.currency)}
@@ -168,7 +185,9 @@ export default async function GroupDetailPage({
         {/* Your Position Hero */}
         <section className="rounded-2xl border border-slate-200 bg-slate-900 p-5 text-white shadow-sm dark:border-slate-800">
           <p className="text-xs font-medium uppercase tracking-wider text-slate-400">
-            Your balance in {group.name}
+            {isDirect
+              ? `Your balance with ${displayTitle}`
+              : `Your balance in ${displayTitle}`}
           </p>
           <p
             className={`mt-1.5 text-2xl font-bold tabular-nums sm:text-3xl ${
@@ -468,56 +487,58 @@ export default async function GroupDetailPage({
             })}
           </div>
 
-          {/* Add friend / member */}
-          <form
-            action={addGroupMember}
-            className="mt-4 grid gap-3 border-t border-slate-100 pt-4 sm:grid-cols-12 sm:items-end dark:border-slate-800"
-          >
-            <input type="hidden" name="groupId" value={group.id} />
-            <div className="sm:col-span-4">
-              <label
-                htmlFor="member-name"
-                className="block text-xs font-medium text-slate-700 dark:text-slate-300"
-              >
-                Friend name
-              </label>
-              <input
-                id="member-name"
-                name="displayName"
-                type="text"
-                required
-                maxLength={80}
-                placeholder="e.g. Carlos"
-                className="mt-1 min-h-11 w-full rounded-xl border border-slate-300 bg-transparent px-3.5 text-sm text-slate-900 outline-none focus:border-emerald-500 dark:border-slate-700 dark:text-white"
-              />
-            </div>
+          {/* Add friend / member (multi-person groups only) */}
+          {!isDirect && (
+            <form
+              action={addGroupMember}
+              className="mt-4 grid gap-3 border-t border-slate-100 pt-4 sm:grid-cols-12 sm:items-end dark:border-slate-800"
+            >
+              <input type="hidden" name="groupId" value={group.id} />
+              <div className="sm:col-span-4">
+                <label
+                  htmlFor="member-name"
+                  className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+                >
+                  Friend name
+                </label>
+                <input
+                  id="member-name"
+                  name="displayName"
+                  type="text"
+                  required
+                  maxLength={80}
+                  placeholder="e.g. Carlos"
+                  className="mt-1 min-h-11 w-full rounded-xl border border-slate-300 bg-transparent px-3.5 text-sm text-slate-900 outline-none focus:border-emerald-500 dark:border-slate-700 dark:text-white"
+                />
+              </div>
 
-            <div className="sm:col-span-5">
-              <label
-                htmlFor="member-email"
-                className="block text-xs font-medium text-slate-700 dark:text-slate-300"
-              >
-                Email (optional — links ClearLedger account)
-              </label>
-              <input
-                id="member-email"
-                name="email"
-                type="email"
-                placeholder="carlos@example.com"
-                className="mt-1 min-h-11 w-full rounded-xl border border-slate-300 bg-transparent px-3.5 text-sm text-slate-900 outline-none focus:border-emerald-500 dark:border-slate-700 dark:text-white"
-              />
-            </div>
+              <div className="sm:col-span-5">
+                <label
+                  htmlFor="member-email"
+                  className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+                >
+                  Email (optional — links ClearLedger account)
+                </label>
+                <input
+                  id="member-email"
+                  name="email"
+                  type="email"
+                  placeholder="carlos@example.com"
+                  className="mt-1 min-h-11 w-full rounded-xl border border-slate-300 bg-transparent px-3.5 text-sm text-slate-900 outline-none focus:border-emerald-500 dark:border-slate-700 dark:text-white"
+                />
+              </div>
 
-            <div className="sm:col-span-3">
-              <button
-                type="submit"
-                className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-slate-300 px-4 text-sm font-semibold text-slate-800 transition hover:bg-slate-100 dark:border-slate-700 dark:text-white dark:hover:bg-slate-800"
-              >
-                <UserPlus className="h-4 w-4" aria-hidden="true" />
-                <span>Add person</span>
-              </button>
-            </div>
-          </form>
+              <div className="sm:col-span-3">
+                <button
+                  type="submit"
+                  className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-slate-300 px-4 text-sm font-semibold text-slate-800 transition hover:bg-slate-100 dark:border-slate-700 dark:text-white dark:hover:bg-slate-800"
+                >
+                  <UserPlus className="h-4 w-4" aria-hidden="true" />
+                  <span>Add person</span>
+                </button>
+              </div>
+            </form>
+          )}
         </section>
 
         {/* Expense History */}
@@ -535,9 +556,21 @@ export default async function GroupDetailPage({
               {expenses.map((expense) => {
                 const payer = memberById.get(expense.paid_by_member_id);
                 const expSplits = splitsByExpenseId.get(expense.id) ?? [];
-                const splitNames = expSplits
-                  .map((s) => memberById.get(s.member_id)?.display_name ?? "?")
-                  .join(", ");
+                const splitSummary =
+                  expense.split_type === "equal"
+                    ? expSplits
+                        .map(
+                          (s) =>
+                            memberById.get(s.member_id)?.display_name ?? "?"
+                        )
+                        .join(", ")
+                    : expSplits
+                        .map((s) => {
+                          const name =
+                            memberById.get(s.member_id)?.display_name ?? "?";
+                          return `${name} ${formatMinor(s.owed_minor, group.currency)}`;
+                        })
+                        .join(" · ");
                 const mySplit = myMember
                   ? expSplits.find((s) => s.member_id === myMember.id)
                   : undefined;
@@ -552,6 +585,9 @@ export default async function GroupDetailPage({
                         <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
                           {expense.description}
                         </h3>
+                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                          {SPLIT_LABELS[expense.split_type] ?? expense.split_type}
+                        </span>
                         <span className="text-xs text-slate-400">
                           {expense.expense_date}
                         </span>
@@ -563,7 +599,7 @@ export default async function GroupDetailPage({
                             ? "You"
                             : (payer?.display_name ?? "Unknown")}
                         </span>{" "}
-                        &middot; Split among {expSplits.length} ({splitNames})
+                        &middot; {splitSummary}
                       </p>
                       {expense.notes && (
                         <p className="mt-0.5 text-xs italic text-slate-500 dark:text-slate-400">

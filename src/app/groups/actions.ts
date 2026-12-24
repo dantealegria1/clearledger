@@ -3,17 +3,28 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import {
+  formatMinor,
   getMinorUnitDigits,
   isSupportedCurrency,
   normalizeCurrencyCode,
   parseMajorToMinor,
 } from "@/lib/money";
-import { splitEquallyMinor } from "@/lib/splits";
+import {
+  parsePercentageToBps,
+  parseShareWeight,
+  splitByPercentagesMinor,
+  splitBySharesMinor,
+  splitEquallyMinor,
+  splitExactMinor,
+  type SplitAllocation,
+  type SplitType,
+} from "@/lib/splits";
 import { requireAuthenticatedWorkspace } from "@/lib/workspace";
 
 function revalidateGroupViews(groupId?: string) {
   revalidatePath("/dashboard");
   revalidatePath("/groups");
+  revalidatePath("/friends");
   if (groupId) {
     revalidatePath(`/groups/${groupId}`);
   }
@@ -123,11 +134,26 @@ export async function createSharedExpense(formData: FormData) {
   const groupCurrency = normalizeCurrencyCode(
     String(formData.get("currency") ?? "MXN")
   );
+  const rawSplitType = String(formData.get("splitType") ?? "equal").trim();
+  const splitType: SplitType =
+    rawSplitType === "exact" ||
+    rawSplitType === "percentage" ||
+    rawSplitType === "shares"
+      ? rawSplitType
+      : "equal";
   const description = String(formData.get("description") ?? "").trim();
   const rawAmount = String(formData.get("amount") ?? "").trim();
   const paidByMemberId = String(formData.get("paidByMemberId") ?? "").trim();
   const expenseDate = String(formData.get("expenseDate") ?? "").trim();
   const notes = String(formData.get("notes") ?? "").trim();
+  const allMemberIds = Array.from(
+    new Set(
+      formData
+        .getAll("allMemberIds")
+        .map((v) => String(v).trim())
+        .filter(Boolean)
+    )
+  );
   const participantIds = formData
     .getAll("participantIds")
     .map((v) => String(v).trim())
@@ -157,20 +183,73 @@ export async function createSharedExpense(formData: FormData) {
     redirect(`/groups/${groupId}?error=Select+who+paid+for+this+expense.`);
   }
 
-  if (participantIds.length === 0) {
-    redirect(
-      `/groups/${groupId}?error=Select+at+least+one+person+to+split+this+expense+with.`
-    );
-  }
+  let splits: SplitAllocation[];
 
-  const splits = splitEquallyMinor(amountMinor, participantIds);
+  try {
+    if (splitType === "equal") {
+      if (participantIds.length === 0) {
+        throw new Error(
+          "Select at least one person to split this expense with."
+        );
+      }
+      splits = splitEquallyMinor(amountMinor, participantIds);
+    } else if (splitType === "exact") {
+      const entries: SplitAllocation[] = [];
+      for (const memberId of allMemberIds) {
+        const raw = String(formData.get(`exact_${memberId}`) ?? "").trim();
+        if (!raw) continue;
+        const owed = parseMajorToMinor(raw, groupCurrency);
+        if (owed === null || owed < 0) {
+          throw new Error("Enter valid non-negative exact amounts.");
+        }
+        entries.push({ member_id: memberId, owed_minor: owed });
+      }
+      const sum = entries.reduce((acc, e) => acc + e.owed_minor, 0);
+      if (sum !== amountMinor) {
+        throw new Error(
+          `Exact amounts must total ${formatMinor(amountMinor, groupCurrency)} (currently ${formatMinor(sum, groupCurrency)}).`
+        );
+      }
+      splits = splitExactMinor(amountMinor, entries);
+    } else if (splitType === "percentage") {
+      const entries: { member_id: string; basisPoints: number }[] = [];
+      for (const memberId of allMemberIds) {
+        const raw = String(formData.get(`pct_${memberId}`) ?? "").trim();
+        const bps = parsePercentageToBps(raw);
+        if (bps === null) {
+          throw new Error(
+            "Enter valid percentages between 0 and 100 (up to 2 decimal places)."
+          );
+        }
+        entries.push({ member_id: memberId, basisPoints: bps });
+      }
+      splits = splitByPercentagesMinor(amountMinor, entries);
+    } else {
+      const entries: { member_id: string; weight: number }[] = [];
+      for (const memberId of allMemberIds) {
+        const raw = String(formData.get(`shares_${memberId}`) ?? "0").trim();
+        const weight = parseShareWeight(raw);
+        if (weight === null) {
+          throw new Error(
+            "Enter valid non-negative share numbers (e.g. 1, 2, 1.5)."
+          );
+        }
+        entries.push({ member_id: memberId, weight });
+      }
+      splits = splitBySharesMinor(amountMinor, entries);
+    }
+  } catch (err) {
+    const msg =
+      err instanceof Error ? err.message : "Invalid expense split values.";
+    redirect(`/groups/${groupId}?error=${encodeURIComponent(msg)}`);
+  }
 
   const { error } = await supabase.rpc("create_shared_expense_with_splits", {
     target_group_id: groupId,
     expense_description: description,
     target_amount_minor: amountMinor,
     target_paid_by_member_id: paidByMemberId,
-    target_split_type: "equal",
+    target_split_type: splitType,
     target_expense_date: expenseDate || null,
     target_notes: notes || null,
     target_splits: splits,
