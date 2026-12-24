@@ -13,6 +13,10 @@ create table if not exists public.profiles (
 -- Enable Row-Level Security (mandatory for all public tables)
 alter table public.profiles enable row level security;
 
+-- Explicit least-privilege table grants (required alongside RLS in Supabase)
+revoke all on table public.profiles from anon;
+grant select, insert, update on table public.profiles to authenticated;
+
 -- Users can only read their own profile
 create policy "Users can view own profile"
   on public.profiles

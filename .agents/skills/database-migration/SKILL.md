@@ -16,9 +16,11 @@ Follow this procedure whenever adding or modifying database tables in this proje
    - Monetary values: use `BIGINT` (minor units/cents) or `NUMERIC(12, 2)` + `currency CHAR(3) NOT NULL DEFAULT 'USD'`. Never use `FLOAT`/`DOUBLE PRECISION`.
    - Timestamps: always use `TIMESTAMPTZ NOT NULL DEFAULT NOW()`.
    - Ownership: link user-owned rows via `user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE`.
-3. **Enable Row-Level Security (Mandatory)**:
+3. **Enable Row-Level Security & Explicit Grants (Mandatory)**:
    ```sql
    ALTER TABLE public.<table_name> ENABLE ROW LEVEL SECURITY;
+   REVOKE ALL ON TABLE public.<table_name> FROM anon;
+   GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.<table_name> TO authenticated;
    ```
 4. **Define Explicit Least-Privilege Policies**:
    - Add separate, clear `CREATE POLICY` statements for `SELECT`, `INSERT`, `UPDATE`, and `DELETE` checking `auth.uid() = user_id` (or household membership when shared budgets are added).

@@ -18,8 +18,8 @@ This file defines the mandatory rules, architectural boundaries, and verificatio
 
 ## 2. Security & Multi-User Invariants (Non-Negotiable)
 
-1. **Row-Level Security (RLS) is Mandatory:**
-   - Every table in the `public` schema **MUST** enable RLS (`ALTER TABLE public.<name> ENABLE ROW LEVEL SECURITY;`).
+1. **Row-Level Security (RLS) & Explicit Grants are Mandatory:**
+   - Every table in the `public` schema **MUST** enable RLS (`ALTER TABLE public.<name> ENABLE ROW LEVEL SECURITY;`) and explicitly `REVOKE ALL ... FROM anon;` + `GRANT` only the required privileges (`SELECT`, `INSERT`, `UPDATE`, `DELETE`) to `authenticated`.
    - Always create explicit `SELECT`, `INSERT`, `UPDATE`, and `DELETE` policies scoped to `auth.uid()` (or future household membership tables). Never leave a table publicly readable or writable.
 2. **Server-Side Auth Verification:**
    - Always verify the authenticated user on the server with `supabase.auth.getUser()` — **never** trust `supabase.auth.getSession()` alone for authorization in Server Components, Route Handlers, or Server Actions.
@@ -64,7 +64,14 @@ This file defines the mandatory rules, architectural boundaries, and verificatio
 
 ---
 
-## 6. Documentation & Decision Discipline
+## 6. Git Branching & Commit Discipline
+
+- **Phase Branches:** Never commit new phase work directly to `main`. Always create a dedicated phase branch (e.g., `phase-2/core-budgeting`) from `main` and merge via PR when the phase/milestone is complete.
+- **One Commit per Feature:** Make small, atomic commits scoped to each individual feature or concern (e.g., database migration, branding, accounts CRUD, settings, dashboard) rather than one monolithic commit.
+
+---
+
+## 7. Documentation & Decision Discipline
 
 - Whenever you make or change a significant architectural, security, or infrastructure decision, **create a new ADR** in `docs/adr/NNNN-short-title.md` and register it in [`docs/README.md`](./docs/README.md).
 - Whenever you add an environment variable, update both `.env.example` and [`docs/setup.md`](./docs/setup.md).
@@ -72,7 +79,7 @@ This file defines the mandatory rules, architectural boundaries, and verificatio
 
 ---
 
-## 7. Required Verification Before Completing Any Task
+## 8. Required Verification Before Completing Any Task
 
 Before declaring work complete, run and confirm all applicable checks pass:
 
@@ -83,3 +90,21 @@ npm run build
 ```
 
 If a check cannot be run (for example, live Supabase tests without credentials), explicitly report what was verified and what remains for the user to verify.
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->
