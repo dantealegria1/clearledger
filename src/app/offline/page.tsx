@@ -16,7 +16,7 @@ export default function OfflinePage() {
           You&apos;re offline
         </h1>
         <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
-          Budget App needs an internet connection to securely sync your account
+          ClearLedger needs an internet connection to securely sync your account
           and database. Reconnect and try again.
         </p>
         <Link
