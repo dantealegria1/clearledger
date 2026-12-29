@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Check, Receipt } from "lucide-react";
+import { Check, MapPin, Paperclip, Receipt } from "lucide-react";
 import {
   createSharedExpense,
   updateSharedExpense,
@@ -27,6 +27,7 @@ import {
 export interface EditableExpenseData {
   expense: SharedExpenseRow;
   splits: SharedExpenseSplitRow[];
+  receiptUrl?: string | null;
 }
 
 interface ExpenseFormProps {
@@ -707,13 +708,13 @@ export function ExpenseForm({
         </p>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-12 sm:items-end">
+      <div className="grid gap-3 sm:grid-cols-12">
         <div className="sm:col-span-4">
           <label
             htmlFor={`${idPrefix}-date`}
             className="block text-xs font-medium text-slate-700 dark:text-slate-300"
           >
-            Date
+            Purchase date
           </label>
           <input
             id={`${idPrefix}-date`}
@@ -724,7 +725,26 @@ export function ExpenseForm({
           />
         </div>
 
-        <div className="sm:col-span-5">
+        <div className="sm:col-span-4">
+          <label
+            htmlFor={`${idPrefix}-location`}
+            className="flex items-center gap-1 text-xs font-medium text-slate-700 dark:text-slate-300"
+          >
+            <MapPin className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+            <span>Location (optional)</span>
+          </label>
+          <input
+            id={`${idPrefix}-location`}
+            name="location"
+            type="text"
+            maxLength={140}
+            defaultValue={initialExpense?.expense.location ?? ""}
+            placeholder="e.g. Contramar, Roma Norte"
+            className="mt-1 min-h-11 w-full rounded-xl border border-slate-300 bg-transparent px-3.5 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:text-white"
+          />
+        </div>
+
+        <div className="sm:col-span-4">
           <label
             htmlFor={`${idPrefix}-notes`}
             className="block text-xs font-medium text-slate-700 dark:text-slate-300"
@@ -740,6 +760,55 @@ export function ExpenseForm({
             placeholder="Optional details"
             className="mt-1 min-h-11 w-full rounded-xl border border-slate-300 bg-transparent px-3.5 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:text-white"
           />
+        </div>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-12 sm:items-end">
+        <div className="sm:col-span-9">
+          <label
+            htmlFor={`${idPrefix}-receipt`}
+            className="flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-300"
+          >
+            <Paperclip
+              className="h-3.5 w-3.5 text-slate-400"
+              aria-hidden="true"
+            />
+            <span>
+              {initialExpense?.expense.receipt_path
+                ? "Replace ticket / receipt (photo or PDF, max 5 MB)"
+                : "Ticket / receipt photo (optional, JPG/PNG/WebP/PDF, max 5 MB)"}
+            </span>
+          </label>
+          <input
+            id={`${idPrefix}-receipt`}
+            name="receiptFile"
+            type="file"
+            accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf"
+            className="mt-1 block w-full rounded-xl border border-slate-300 bg-transparent px-3 py-2 text-xs text-slate-700 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-900 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white hover:file:bg-slate-800 dark:border-slate-700 dark:text-slate-300 dark:file:bg-slate-800"
+          />
+          {initialExpense?.expense.receipt_path && (
+            <div className="mt-1.5 flex flex-wrap items-center gap-3 text-xs">
+              {initialExpense.receiptUrl && (
+                <a
+                  href={initialExpense.receiptUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-medium text-emerald-600 hover:underline dark:text-emerald-400"
+                >
+                  View current ticket
+                </a>
+              )}
+              <label className="inline-flex cursor-pointer items-center gap-1.5 text-rose-600 dark:text-rose-400">
+                <input
+                  type="checkbox"
+                  name="clearReceipt"
+                  value="true"
+                  className="h-3.5 w-3.5 rounded border-slate-300"
+                />
+                <span>Remove ticket</span>
+              </label>
+            </div>
+          )}
         </div>
 
         <div className="flex items-center gap-2 sm:col-span-3">
