@@ -81,11 +81,12 @@ This file defines the mandatory rules, architectural boundaries, and verificatio
 
 ## 8. Required Verification Before Completing Any Task
 
-Before declaring work complete, run and confirm all applicable checks pass:
+Before declaring work complete, run and confirm all applicable checks pass (these same checks run automatically in `.github/workflows/ci.yml` on every Pull Request to `main`):
 
 ```bash
 npm run typecheck
 npm run lint
+npm test
 npm run build
 ```
 
