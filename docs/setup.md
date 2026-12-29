@@ -45,6 +45,7 @@ Open `http://localhost:3000`. Before configuring Supabase credentials, the app w
      3. [`supabase/migrations/0003_groups_and_shared_expenses.sql`](../supabase/migrations/0003_groups_and_shared_expenses.sql)
      4. [`supabase/migrations/0004_direct_ious.sql`](../supabase/migrations/0004_direct_ious.sql)
      5. [`supabase/migrations/0005_update_shared_expense_rpc.sql`](../supabase/migrations/0005_update_shared_expense_rpc.sql)
+     6. [`supabase/migrations/0006_subscriptions_and_receipts.sql`](../supabase/migrations/0006_subscriptions_and_receipts.sql)
    - Verify that every table in `public` has **Row Level Security (RLS)** enabled.
 5. **Configure Authentication URLs**:
    - Go to **Authentication -> URL Configuration**.

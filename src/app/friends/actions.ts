@@ -113,6 +113,8 @@ export async function createDirectIou(formData: FormData) {
       target_expense_date: expenseDate || null,
       target_notes: notes || null,
       target_splits: splits,
+      target_location: null,
+      target_receipt_path: null,
     }
   );
 

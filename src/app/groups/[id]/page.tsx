@@ -84,6 +84,7 @@ export default async function GroupDetailPage({
     displayTitle,
     expenses,
     splitsByExpenseId,
+    receiptUrlByExpenseId,
     settlements,
     summary,
     myNetMinor,
@@ -561,6 +562,7 @@ export default async function GroupDetailPage({
                   currency={group.currency}
                   expense={expense}
                   splits={splitsByExpenseId.get(expense.id) ?? []}
+                  receiptUrl={receiptUrlByExpenseId.get(expense.id) ?? null}
                   members={members}
                   myMemberId={myMember?.id ?? null}
                   todayIso={todayIso}

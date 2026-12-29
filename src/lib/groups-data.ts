@@ -32,6 +32,7 @@ export interface GroupDetailData {
   displayTitle: string;
   expenses: SharedExpenseRow[];
   splitsByExpenseId: Map<string, SharedExpenseSplitRow[]>;
+  receiptUrlByExpenseId: Map<string, string>;
   settlements: SettlementRow[];
   summary: GroupBalanceSummary;
   myNetMinor: number;
@@ -124,7 +125,7 @@ export async function loadUserGroupsOverview(
     supabase
       .from("shared_expenses")
       .select(
-        "id, group_id, description, amount_minor, paid_by_member_id, split_type, expense_date, notes, created_by, created_at"
+        "id, group_id, description, amount_minor, paid_by_member_id, split_type, expense_date, notes, location, receipt_path, created_by, created_at"
       )
       .in("group_id", groupIds)
       .returns<SharedExpenseRow[]>(),
@@ -318,7 +319,7 @@ export async function loadGroupDetail(
     supabase
       .from("shared_expenses")
       .select(
-        "id, group_id, description, amount_minor, paid_by_member_id, split_type, expense_date, notes, created_by, created_at"
+        "id, group_id, description, amount_minor, paid_by_member_id, split_type, expense_date, notes, location, receipt_path, created_by, created_at"
       )
       .eq("group_id", groupId)
       .order("expense_date", { ascending: false })
@@ -374,6 +375,28 @@ export async function loadGroupDetail(
     splitsByExpenseId.set(split.expense_id, list);
   }
 
+  // Batch-generate short-lived signed URLs for private receipt/ticket files
+  const receiptUrlByExpenseId = new Map<string, string>();
+  const expensesWithReceipts = safeExpenses.filter(
+    (e): e is SharedExpenseRow & { receipt_path: string } =>
+      Boolean(e.receipt_path)
+  );
+  if (expensesWithReceipts.length > 0) {
+    const paths = expensesWithReceipts.map((e) => e.receipt_path);
+    const { data: signedList } = await supabase.storage
+      .from("receipts")
+      .createSignedUrls(paths, 3600);
+
+    if (signedList) {
+      for (let i = 0; i < expensesWithReceipts.length; i += 1) {
+        const signed = signedList[i]?.signedUrl;
+        if (signed) {
+          receiptUrlByExpenseId.set(expensesWithReceipts[i].id, signed);
+        }
+      }
+    }
+  }
+
   const summary = computeGroupBalances(
     safeMembers,
     safeExpenses,
@@ -403,6 +426,7 @@ export async function loadGroupDetail(
       displayTitle,
       expenses: safeExpenses,
       splitsByExpenseId,
+      receiptUrlByExpenseId,
       settlements: safeSettlements,
       summary,
       myNetMinor,

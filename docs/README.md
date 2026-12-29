@@ -24,3 +24,4 @@ All significant technical decisions are recorded as immutable-by-default ADRs un
 | [ADR-0006](./adr/0006-workspace-data-model-and-money-representation.md) | Workspace Data Model & Exact Integer Money (`BIGINT` Minor Units) | Accepted |
 | [ADR-0007](./adr/0007-shared-expenses-and-group-ledger.md) | Shared Expenses, Group Ledger & Debt Simplification | Accepted |
 | [ADR-0008](./adr/0008-flexible-splits-and-direct-ious.md) | Flexible Split Modes & Direct 1-on-1 IOUs | Accepted |
+| [ADR-0009](./adr/0009-subscriptions-calendar-and-receipt-storage.md) | Subscriptions Calendar & Private Receipt Storage | Accepted |

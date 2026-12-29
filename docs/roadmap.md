@@ -36,8 +36,16 @@ Goal: Establish a production-ready, zero-cost technical foundation before buildi
 
 ---
 
-## Phase 3+: Advanced Features (Future)
+## Phase 3: Subscriptions Calendar & Expense Tickets (Current)
 
-- Categories & monthly spending limits/insights
-- Recurring shared bills (rent, utilities, subscriptions)
-- Export/share group settlement summaries & offline queueing
+- [x] Dedicated **Subscriptions** tab (`/subscriptions`) with visual monthly calendar, due totals, upcoming list, sorting, and optional shared-group posting
+- [x] Purchase date, location (`shared_expenses.location`), and private receipt/ticket photo upload (`Supabase Storage` `receipts` bucket with per-group RLS + signed URLs) on new and existing shared expenses
+- [x] Security hardening for database trigger functions (`search_path` + revoked `EXECUTE`)
+
+---
+
+## Phase 4+: Future Ideas
+
+- Categories & monthly spending insights
+- Optional link between shared payments/settlements and personal Accounts/Wallets
+- Optional receipt OCR / itemized ticket scanning & offline queueing

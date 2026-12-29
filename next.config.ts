@@ -4,6 +4,9 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   experimental: {
     turbopackPluginRuntimeStrategy: "workerThreads",
+    serverActions: {
+      bodySizeLimit: "6mb",
+    },
   },
   headers: async () => [
     {

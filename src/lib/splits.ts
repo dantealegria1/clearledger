@@ -33,6 +33,8 @@ export interface SharedExpenseRow {
   split_type: SplitType;
   expense_date: string;
   notes: string | null;
+  location: string | null;
+  receipt_path: string | null;
   created_by: string;
   created_at: string;
 }

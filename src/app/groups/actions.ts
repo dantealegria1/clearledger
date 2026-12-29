@@ -1,7 +1,9 @@
 "use server";
 
+import crypto from "crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   formatMinor,
   getMinorUnitDigits,
@@ -9,6 +11,60 @@ import {
   normalizeCurrencyCode,
   parseMajorToMinor,
 } from "@/lib/money";
+
+const MAX_RECEIPT_BYTES = 5 * 1024 * 1024; // 5 MB
+const RECEIPT_MIME_TO_EXT: Record<string, string> = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "image/heic": "heic",
+  "image/heif": "heif",
+  "application/pdf": "pdf",
+};
+
+async function uploadReceiptIfProvided(
+  supabase: SupabaseClient,
+  groupId: string,
+  formData: FormData
+): Promise<string | null> {
+  const entry = formData.get("receiptFile");
+  if (!(entry instanceof File) || entry.size === 0) {
+    return null;
+  }
+
+  if (entry.size > MAX_RECEIPT_BYTES) {
+    redirect(
+      `/groups/${groupId}?error=Receipt+file+must+be+5+MB+or+smaller.`
+    );
+  }
+
+  const ext = RECEIPT_MIME_TO_EXT[entry.type];
+  if (!ext) {
+    redirect(
+      `/groups/${groupId}?error=Unsupported+ticket+file+type.+Upload+JPG,+PNG,+WebP,+HEIC,+or+PDF.`
+    );
+  }
+
+  const storagePath = `${groupId}/${crypto.randomUUID()}.${ext}`;
+  const buffer = Buffer.from(await entry.arrayBuffer());
+
+  const { error } = await supabase.storage
+    .from("receipts")
+    .upload(storagePath, buffer, {
+      contentType: entry.type,
+      upsert: false,
+    });
+
+  if (error) {
+    redirect(
+      `/groups/${groupId}?error=${encodeURIComponent(
+        `Ticket upload failed: ${error.message}`
+      )}`
+    );
+  }
+
+  return storagePath;
+}
 import {
   parsePercentageToBps,
   parseShareWeight,
@@ -135,7 +191,9 @@ interface ParsedExpenseSubmission {
   paidByMemberId: string;
   splitType: SplitType;
   expenseDate: string | null;
+  location: string | null;
   notes: string | null;
+  clearReceipt: boolean;
   splits: SplitAllocation[];
 }
 
@@ -155,7 +213,9 @@ function parseExpenseSubmission(formData: FormData): ParsedExpenseSubmission {
   const rawAmount = String(formData.get("amount") ?? "").trim();
   const paidByMemberId = String(formData.get("paidByMemberId") ?? "").trim();
   const expenseDate = String(formData.get("expenseDate") ?? "").trim();
+  const location = String(formData.get("location") ?? "").trim();
   const notes = String(formData.get("notes") ?? "").trim();
+  const clearReceipt = String(formData.get("clearReceipt") ?? "") === "true";
   const allMemberIds = Array.from(
     new Set(
       formData
@@ -254,6 +314,12 @@ function parseExpenseSubmission(formData: FormData): ParsedExpenseSubmission {
     redirect(`/groups/${groupId}?error=${encodeURIComponent(msg)}`);
   }
 
+  if (location.length > 140) {
+    redirect(
+      `/groups/${groupId}?error=Location+must+be+140+characters+or+fewer.`
+    );
+  }
+
   return {
     groupId,
     groupCurrency,
@@ -262,7 +328,9 @@ function parseExpenseSubmission(formData: FormData): ParsedExpenseSubmission {
     paidByMemberId,
     splitType,
     expenseDate: expenseDate || null,
+    location: location || null,
     notes: notes || null,
+    clearReceipt,
     splits,
   };
 }
@@ -270,6 +338,11 @@ function parseExpenseSubmission(formData: FormData): ParsedExpenseSubmission {
 export async function createSharedExpense(formData: FormData) {
   const { supabase } = await requireAuthenticatedWorkspace();
   const parsed = parseExpenseSubmission(formData);
+  const uploadedReceiptPath = await uploadReceiptIfProvided(
+    supabase,
+    parsed.groupId,
+    formData
+  );
 
   const { error } = await supabase.rpc("create_shared_expense_with_splits", {
     target_group_id: parsed.groupId,
@@ -280,9 +353,14 @@ export async function createSharedExpense(formData: FormData) {
     target_expense_date: parsed.expenseDate,
     target_notes: parsed.notes,
     target_splits: parsed.splits,
+    target_location: parsed.location,
+    target_receipt_path: uploadedReceiptPath,
   });
 
   if (error) {
+    if (uploadedReceiptPath) {
+      await supabase.storage.from("receipts").remove([uploadedReceiptPath]);
+    }
     redirect(
       `/groups/${parsed.groupId}?error=${encodeURIComponent(error.message)}`
     );
@@ -301,6 +379,21 @@ export async function updateSharedExpense(formData: FormData) {
     redirect(`/groups/${parsed.groupId}?error=Missing+expense+ID.`);
   }
 
+  const { data: existing } = await supabase
+    .from("shared_expenses")
+    .select("receipt_path")
+    .eq("id", expenseId)
+    .eq("group_id", parsed.groupId)
+    .maybeSingle<{ receipt_path: string | null }>();
+
+  const uploadedReceiptPath = await uploadReceiptIfProvided(
+    supabase,
+    parsed.groupId,
+    formData
+  );
+
+  const shouldClearReceipt = parsed.clearReceipt && !uploadedReceiptPath;
+
   const { error } = await supabase.rpc("update_shared_expense_with_splits", {
     target_group_id: parsed.groupId,
     target_expense_id: expenseId,
@@ -311,12 +404,23 @@ export async function updateSharedExpense(formData: FormData) {
     target_expense_date: parsed.expenseDate,
     target_notes: parsed.notes,
     target_splits: parsed.splits,
+    target_location: parsed.location,
+    target_receipt_path: uploadedReceiptPath,
+    clear_receipt: shouldClearReceipt,
   });
 
   if (error) {
+    if (uploadedReceiptPath) {
+      await supabase.storage.from("receipts").remove([uploadedReceiptPath]);
+    }
     redirect(
       `/groups/${parsed.groupId}?error=${encodeURIComponent(error.message)}`
     );
+  }
+
+  // Clean up replaced or cleared ticket file from private Storage
+  if (existing?.receipt_path && (uploadedReceiptPath || shouldClearReceipt)) {
+    await supabase.storage.from("receipts").remove([existing.receipt_path]);
   }
 
   revalidateGroupViews(parsed.groupId);
@@ -333,6 +437,13 @@ export async function deleteSharedExpense(formData: FormData) {
     redirect("/groups?error=Missing+expense+ID.");
   }
 
+  const { data: existing } = await supabase
+    .from("shared_expenses")
+    .select("receipt_path")
+    .eq("id", expenseId)
+    .eq("group_id", groupId)
+    .maybeSingle<{ receipt_path: string | null }>();
+
   const { error } = await supabase
     .from("shared_expenses")
     .delete()
@@ -341,6 +452,10 @@ export async function deleteSharedExpense(formData: FormData) {
 
   if (error) {
     redirect(`/groups/${groupId}?error=${encodeURIComponent(error.message)}`);
+  }
+
+  if (existing?.receipt_path) {
+    await supabase.storage.from("receipts").remove([existing.receipt_path]);
   }
 
   revalidateGroupViews(groupId);
