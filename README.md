@@ -43,6 +43,7 @@ For full Supabase database setup, RLS migration instructions, and Vercel deploym
 | `npm run start` | Run the production server locally |
 | `npm run typecheck` | Run TypeScript type checking (`tsc --noEmit`) |
 | `npm run lint` | Run ESLint across the codebase |
+| `npm test` | Run unit tests for money, split math, subscriptions calendar, and summaries |
 
 ---
 
