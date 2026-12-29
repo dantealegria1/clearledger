@@ -6,6 +6,7 @@ const PROTECTED_PREFIXES = [
   "/dashboard",
   "/groups",
   "/friends",
+  "/subscriptions",
   "/accounts",
   "/settings",
 ];
