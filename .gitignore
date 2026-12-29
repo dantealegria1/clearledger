@@ -10,6 +10,7 @@
 
 # Testing
 /coverage
+/.tmp-tests/
 
 # Next.js
 /.next/
