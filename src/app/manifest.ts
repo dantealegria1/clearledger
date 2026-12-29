@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Budget App",
-    short_name: "Budget",
+    name: "ClearLedger",
+    short_name: "ClearLedger",
     description:
       "Multi-user Progressive Web App for personal and shared budgeting.",
     start_url: "/",

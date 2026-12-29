@@ -35,10 +35,10 @@ export default async function HomePage() {
             <Smartphone className="h-7 w-7" aria-hidden="true" />
           </div>
           <p className="text-xs font-semibold uppercase tracking-widest text-emerald-600 dark:text-emerald-400">
-            Phase 1 &middot; Infrastructure Ready
+            Personal &amp; Shared Budgeting PWA
           </p>
           <h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
-            Budget App
+            ClearLedger
           </h1>
           <p className="text-sm text-slate-600 dark:text-slate-400">
             Multi-user Progressive Web App backed by PostgreSQL &amp;

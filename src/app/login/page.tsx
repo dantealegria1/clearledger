@@ -35,7 +35,7 @@ export default async function LoginPage({
             <Lock className="h-6 w-6" aria-hidden="true" />
           </Link>
           <h1 className="mt-4 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-            {isSignUp ? "Create your account" : "Sign in to Budget App"}
+            {isSignUp ? "Create your account" : "Sign in to ClearLedger"}
           </h1>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
             {isSignUp

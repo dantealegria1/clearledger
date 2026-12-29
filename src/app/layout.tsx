@@ -4,16 +4,16 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: {
-    default: "Budget App",
-    template: "%s | Budget App",
+    default: "ClearLedger",
+    template: "%s | ClearLedger",
   },
   description:
     "Multi-user Progressive Web App for personal and shared budgeting.",
-  applicationName: "Budget App",
+  applicationName: "ClearLedger",
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
-    title: "Budget",
+    title: "ClearLedger",
   },
   icons: {
     icon: [

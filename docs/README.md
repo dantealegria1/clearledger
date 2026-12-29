@@ -21,3 +21,6 @@ All significant technical decisions are recorded as immutable-by-default ADRs un
 | [ADR-0003](./adr/0003-hosting-and-deployment.md) | Hosting & Deployment Platform (Vercel Hobby Free Tier) | Accepted |
 | [ADR-0004](./adr/0004-multi-user-security-and-rls.md) | Multi-User Security Model (SSR Auth + PostgreSQL Row-Level Security) | Accepted |
 | [ADR-0005](./adr/0005-agent-governance.md) | AI Agent Governance (`AGENTS.md` & Project Skills) | Accepted |
+| [ADR-0006](./adr/0006-workspace-data-model-and-money-representation.md) | Workspace Data Model & Exact Integer Money (`BIGINT` Minor Units) | Accepted |
+| [ADR-0007](./adr/0007-shared-expenses-and-group-ledger.md) | Shared Expenses, Group Ledger & Debt Simplification | Accepted |
+| [ADR-0008](./adr/0008-flexible-splits-and-direct-ious.md) | Flexible Split Modes & Direct 1-on-1 IOUs | Accepted |

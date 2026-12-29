@@ -1,8 +1,8 @@
-# Budget App
+# ClearLedger
 
-A multi-user **Progressive Web App (PWA)** for personal and shared budgeting, built for mobile and desktop browsers on a zero-cost infrastructure stack.
+A multi-user **Progressive Web App (PWA)** for splitting shared expenses, tracking who owes whom, and managing group and personal balances on a zero-cost infrastructure stack.
 
-> **Current Phase:** Phase 1 — Technical & Infrastructure Foundation. Product budgeting features will be added in Phase 2+.
+> **Current Phase:** Phase 2B — Splitwise-Style Groups, Shared Expenses, Balances & Settlements.
 
 ---
 

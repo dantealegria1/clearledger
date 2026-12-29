@@ -37,10 +37,15 @@ Open `http://localhost:3000`. Before configuring Supabase credentials, the app w
 3. Once provisioned, open **Project Settings -> API** (or **Data API / API Keys**):
    - Copy the **Project URL** into `NEXT_PUBLIC_SUPABASE_URL` in `.env.local`.
    - Copy the **Publishable key** (or legacy `anon` public key) into `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in `.env.local`.
-4. **Apply the Phase 1 Database Migration**:
+4. **Apply Database Migrations**:
    - Open the **SQL Editor** in your Supabase dashboard.
-   - Paste and run the contents of [`supabase/migrations/0001_initial_profiles.sql`](../supabase/migrations/0001_initial_profiles.sql).
-   - Verify that the `public.profiles` table exists and **Row Level Security (RLS)** shows as **Enabled**.
+   - Run every SQL file under `supabase/migrations/` in numerical order:
+     1. [`supabase/migrations/0001_initial_profiles.sql`](../supabase/migrations/0001_initial_profiles.sql)
+     2. [`supabase/migrations/0002_workspaces_and_accounts.sql`](../supabase/migrations/0002_workspaces_and_accounts.sql)
+     3. [`supabase/migrations/0003_groups_and_shared_expenses.sql`](../supabase/migrations/0003_groups_and_shared_expenses.sql)
+     4. [`supabase/migrations/0004_direct_ious.sql`](../supabase/migrations/0004_direct_ious.sql)
+     5. [`supabase/migrations/0005_update_shared_expense_rpc.sql`](../supabase/migrations/0005_update_shared_expense_rpc.sql)
+   - Verify that every table in `public` has **Row Level Security (RLS)** enabled.
 5. **Configure Authentication URLs**:
    - Go to **Authentication -> URL Configuration**.
    - Set **Site URL** to `http://localhost:3000` for local testing (later update to your Vercel production URL).

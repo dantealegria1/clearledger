@@ -13,13 +13,31 @@ Goal: Establish a production-ready, zero-cost technical foundation before buildi
 
 ---
 
-## Phase 2+: Product & Budgeting Features (Upcoming)
+## Phase 2: Core Budgeting Features (Current)
 
-Features will be defined and scoped in future sessions. Anticipated building blocks this foundation is prepared to support:
+### Milestone 2A — Workspaces, Currency Settings & Accounts
+- [x] Rebrand app & PWA manifest to **ClearLedger**
+- [x] Workspace-scoped multi-user schema ready for future shared budgets (`workspaces`, `workspace_members`)
+- [x] Configurable user/workspace currency & display name (`/settings`)
+- [x] Accounts & wallets management (`cash`, `checking`, `savings`, `credit`, `investment`) with `BIGINT` minor units (`/accounts`)
+- [x] Mobile-first authenticated navigation shell & live net worth overview (`/dashboard`)
 
-- Accounts & wallets (checking, savings, credit cards, cash)
-- Income & expense transactions with exact currency precision
-- Categories, monthly budgets, and spending limits
-- Shared budgets / households (multi-user collaborative access via RLS)
-- Recurring transactions, reports, and visual dashboards
-- Optional offline transaction queueing & background sync
+### Milestone 2B — Shared Expenses, Groups & "Who Owes Whom" (Current)
+- [x] Groups & unified participants (registered ClearLedger users + non-registered friends with auto-claim on sign-up)
+- [x] Shared expense logging with equal split across all group members or any chosen subset (exact cent remainder distribution)
+- [x] Per-group net balances, debt simplification ("who owes whom"), and settlement recording
+- [x] Splitwise-first Dashboard overview ("You are owed / You owe / Net") with optional Accounts tab
+
+### Milestone 2C — Flexible Splits, Direct IOUs & Sharing (Current)
+- [x] Exact amounts, percentages, and shares per participant in the Add Expense form (using `BigInt` Largest Remainder allocation)
+- [x] Direct 1-on-1 IOUs outside of groups (`/friends`) with automatic friend ledger reuse and settlement tracking
+- [x] Inline shared-expense editing (atomic RPC) and one-tap WhatsApp / clipboard balance summary sharing
+- [ ] Optional link between shared payments/settlements and personal Accounts/Wallets (upcoming)
+
+---
+
+## Phase 3+: Advanced Features (Future)
+
+- Categories & monthly spending limits/insights
+- Recurring shared bills (rent, utilities, subscriptions)
+- Export/share group settlement summaries & offline queueing
